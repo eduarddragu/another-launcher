@@ -93,7 +93,8 @@ fun HomeTiles(model: LauncherModel, tiles: List<HomeTile>, modifier: Modifier) =
     tiles.forEach { tile ->
       val self = tile.item.copy(span = 1)
       key(self) {
-        val slot = slots[order.indexOfFirst { it.copy(span = 1) == self }]
+        val place = order.indexOfFirst { it.copy(span = 1) == self }
+        val slot = slots[place]
         val spot = remember { Animatable(slot.topLeft, Offset.VectorConverter) }
         // Its size when it was picked up, kept until it's let go: a place in a shorter row is wider.
         var held by remember { mutableStateOf<Size?>(null) }
@@ -161,21 +162,22 @@ fun HomeTiles(model: LauncherModel, tiles: List<HomeTile>, modifier: Modifier) =
         HomeTileView(
           model,
           tile,
+          order[place].span,
           canUngroup = saved.ungrouped(tile.item).fits(),
           menuOpen,
           held != null,
           onTap = { if (resizing != null) resizing = null else it() },
           onResize = { resizing = self },
-          resizing == self,
           Modifier.zIndex(if (held != null) 1f else 0f).offset { spot.value.round() }.size(with(density) { size.toDpSize() }).semantics { customActions = steps },
-          if (resizing == self) stretch else drag,
+          drag,
+          stretch.takeIf { resizing == self },
         )
       }
     }
   }
 
 @Composable
-private fun HomeTileView(model: LauncherModel, tile: HomeTile, canUngroup: Boolean, menuOpen: MutableState<Boolean>, held: Boolean, onTap: (() -> Unit) -> Unit, onResize: () -> Unit, resizing: Boolean, modifier: Modifier, drag: Modifier) {
+private fun HomeTileView(model: LauncherModel, tile: HomeTile, span: Int, canUngroup: Boolean, menuOpen: MutableState<Boolean>, held: Boolean, onTap: (() -> Unit) -> Unit, onResize: () -> Unit, modifier: Modifier, drag: Modifier, stretch: Modifier?) {
   val group = tile.item.name
   var choosing by remember(model.homePressed) { mutableStateOf(false) }
   var editing by remember(model.homePressed) { mutableStateOf(false) }
@@ -191,7 +193,7 @@ private fun HomeTileView(model: LauncherModel, tile: HomeTile, canUngroup: Boole
   }
   val colors = MaterialTheme.colorScheme
   // A column each: no need to ask which.
-  val side = tile.apps.size in 2..tile.item.span
+  val side = tile.apps.size in 2..span
   Tile({ onTap { if (tile.apps.size > 1) choosing = true else model.open(tile.apps.first()) } }, if (side) modifier.semantics { contentDescription = group.orEmpty() } else modifier, if (held) colors.surfaceContainerHighest else colors.surfaceVariant, menu = menu, menuOpen = menuOpen) {
     // The drag sits inside the press, the tile's own or an app's in it, or that one would take every move after the long press.
     if (side) {
@@ -211,9 +213,10 @@ private fun HomeTileView(model: LauncherModel, tile: HomeTile, canUngroup: Boole
         }
       }
     }
-    if (resizing) {
-      Box(Modifier.matchParentSize().border(1.5.dp, colors.primary, MaterialTheme.shapes.large))
-      for (side in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(side).padding(horizontal = 6.dp).size(4.dp, 28.dp).background(colors.primary, CircleShape))
+    if (stretch != null) {
+      // On top of the apps, that come together or apart under the finger: a gesture on one of them would end with it.
+      Box(Modifier.matchParentSize().then(stretch).border(1.5.dp, colors.primary, MaterialTheme.shapes.large))
+      for (edge in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(edge).padding(horizontal = 6.dp).size(4.dp, 28.dp).background(colors.primary, CircleShape))
     }
   }
   if (choosing) GroupSheet(model, tile) { choosing = false }
