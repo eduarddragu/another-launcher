@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A calendar with no number: Google's own icon says 31 every day. 24dp line drawing, 1.75 stroke, like the siblings'. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M6,5h12a2.5,2.5 0,0 1,2.5 2.5v10.5a2.5,2.5 0,0 1,-2.5 2.5h-12a2.5,2.5 0,0 1,-2.5 -2.5v-10.5a2.5,2.5 0,0 1,2.5 -2.5z M3.5,10h17 M8,3v4 M16,3v4 M8,14h2 M14,14h2 M8,17h2"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
