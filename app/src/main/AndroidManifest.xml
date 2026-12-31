@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- The next event on the calendar tile. Asked for from the tile, never required. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Opening the clock app on its alarms. Granted at install. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!-- Today's minutes in an app, on the question before it. Never asked for: it's given by hand in Android's settings, or the question does without. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- What the siblings share of today. Granted at install to apps signed with the same key. -->
     <uses-permission android:name="dev.eduarddragu.anotherhabittracker.permission.GLANCE" />

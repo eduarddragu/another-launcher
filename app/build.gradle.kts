@@ -10,7 +10,7 @@ android {
         applicationId = "dev.eduarddragu.anotherlauncher"
         minSdk = 34
         targetSdk = 37
-        versionCode = 22
+        versionCode = 23
         versionName = "1.0.0"
     }
 

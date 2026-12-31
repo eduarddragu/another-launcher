@@ -16,9 +16,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -27,8 +30,12 @@ import androidx.compose.ui.unit.dp
 import dev.eduarddragu.anotherlauncher.data.HABITS
 import dev.eduarddragu.anotherlauncher.data.LauncherModel
 import dev.eduarddragu.anotherlauncher.data.Screen
+import dev.eduarddragu.anotherlauncher.data.timeToday
 import dev.eduarddragu.anotherlauncher.domain.App
 import dev.eduarddragu.anotherlauncher.domain.HabitState
+import dev.eduarddragu.anotherlauncher.domain.minutes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val REASONS = listOf("Reply to someone", "Look something up", "Post something")
 
@@ -36,6 +43,8 @@ private val REASONS = listOf("Reply to someone", "Look something up", "Post some
 @Composable
 fun Ask(model: LauncherModel, app: App) {
   val opens = remember(app) { model.opensToday(app) }
+  val context = LocalContext.current
+  val time by produceState<String?>(null, app) { value = withContext(Dispatchers.IO) { minutes(timeToday(context, app.pkg)) } }
   Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)) {
     // The question scrolls if large text needs the room; the buttons always stay in reach.
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp), Arrangement.spacedBy(16.dp, Alignment.Bottom)) {
@@ -45,7 +54,10 @@ fun Ask(model: LauncherModel, app: App) {
         1 -> "opened from here once today"
         else -> "opened from here $opens times today"
       }
-      Label("${app.label} · $count")
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        time?.let { Label("${app.label} · $it today", color = MaterialTheme.colorScheme.onSurface) }
+        Label(if (time == null) "${app.label} · $count" else count)
+      }
       Text(
         buildAnnotatedString {
           append("What are you\n")

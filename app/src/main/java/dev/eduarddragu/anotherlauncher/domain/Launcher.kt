@@ -120,3 +120,25 @@ fun orbitDegrees(time: LocalTime): Float = (time.hour % 12 * 60 + time.minute) /
 fun opensOn(day: LocalDate, stored: String?): Int = stored?.split('|')?.takeIf { it.size == 2 && it[0] == day.toString() }?.get(1)?.toIntOrNull() ?: 0
 
 fun opened(day: LocalDate, stored: String?): String = "$day|${opensOn(day, stored) + 1}"
+
+/** One of an app's screens coming to the front ([on]) or leaving it. No [screen]: all of them left, the phone turned off. */
+data class Shown(val at: Long, val screen: String?, val on: Boolean)
+
+/** How long an app was in front between [from] and [to]. One that leaves before it ever came was already there at the start. */
+fun timeInFront(events: List<Shown>, from: Long, to: Long): Long {
+  val front = mutableSetOf<String>()
+  var since = from
+  var total = 0L
+  events.forEachIndexed { i, event ->
+    if (front.isNotEmpty() || (i == 0 && !event.on && event.screen != null)) total += event.at - since
+    since = event.at
+    if (event.screen == null) front.clear() else if (event.on) front += event.screen else front -= event.screen
+  }
+  return if (front.isEmpty()) total else total + to - since
+}
+
+/** "25 min", "1 h 5 min". Null under a minute. */
+fun minutes(millis: Long): String? {
+  val minutes = millis / 60_000
+  return if (minutes < 1) null else listOfNotNull("${minutes / 60} h".takeIf { minutes >= 60 }, "${minutes % 60} min".takeIf { minutes % 60 > 0 }).joinToString(" ")
+}

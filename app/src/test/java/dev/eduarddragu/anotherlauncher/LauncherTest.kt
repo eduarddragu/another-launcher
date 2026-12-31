@@ -4,12 +4,14 @@ import dev.eduarddragu.anotherlauncher.domain.App
 import dev.eduarddragu.anotherlauncher.domain.Cell
 import dev.eduarddragu.anotherlauncher.domain.Frame
 import dev.eduarddragu.anotherlauncher.domain.Item
+import dev.eduarddragu.anotherlauncher.domain.Shown
 import dev.eduarddragu.anotherlauncher.domain.arranged
 import dev.eduarddragu.anotherlauncher.domain.cells
 import dev.eduarddragu.anotherlauncher.domain.fits
 import dev.eduarddragu.anotherlauncher.domain.frame
 import dev.eduarddragu.anotherlauncher.domain.glyph
 import dev.eduarddragu.anotherlauncher.domain.leavesEdge
+import dev.eduarddragu.anotherlauncher.domain.minutes
 import dev.eduarddragu.anotherlauncher.domain.opened
 import dev.eduarddragu.anotherlauncher.domain.opensOn
 import dev.eduarddragu.anotherlauncher.domain.orbitDegrees
@@ -19,6 +21,7 @@ import dev.eduarddragu.anotherlauncher.domain.resized
 import dev.eduarddragu.anotherlauncher.domain.search
 import dev.eduarddragu.anotherlauncher.domain.section
 import dev.eduarddragu.anotherlauncher.domain.shrink
+import dev.eduarddragu.anotherlauncher.domain.timeInFront
 import dev.eduarddragu.anotherlauncher.domain.ungrouped
 import dev.eduarddragu.anotherlauncher.domain.without
 import dev.eduarddragu.anotherlauncher.domain.withoutShadow
@@ -162,6 +165,21 @@ class LauncherTest {
     assertEquals(wide, wide.map { Item.parse(it.line()) })
     assertEquals(listOf(Item(listOf("a/b", "c/d"), "Mail", 2)), wide.take(1).regrouped(wide[0], Item.group("Mail", listOf("a/b", "c/d"))))
     assertEquals(listOf(wide[0].copy(span = 3)), wide.take(1).arranged(listOf(wide[0].copy(span = 3))))
+  }
+
+  @Test
+  fun `time in an app, whichever of its screens is up`() {
+    fun on(at: Long, screen: String = "feed") = Shown(at, screen, on = true)
+    fun off(at: Long, screen: String = "feed") = Shown(at, screen, on = false)
+    assertEquals(0, timeInFront(emptyList(), 0, 100))
+    assertEquals(30, timeInFront(listOf(on(10), off(20), on(40), off(60)), 0, 100))
+    // One screen over another, and still there now.
+    assertEquals(90, timeInFront(listOf(on(10), on(20, "story"), off(25), off(30, "story"), on(30)), 0, 100))
+    // Already there at midnight.
+    assertEquals(15, timeInFront(listOf(off(5), on(20), off(30)), 0, 100))
+    // The phone turned off with it up, and before it was ever opened.
+    assertEquals(10, timeInFront(listOf(Shown(3, null, on = false), on(10), Shown(20, null, on = false)), 0, 100))
+    assertEquals(listOf(null, "1 min", "59 min", "1 h", "2 h 5 min"), listOf(59_999L, 60_000, 3_599_999, 3_600_000, 7_500_000).map(::minutes))
   }
 
   @Test

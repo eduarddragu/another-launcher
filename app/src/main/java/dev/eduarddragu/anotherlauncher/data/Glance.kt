@@ -2,12 +2,16 @@ package dev.eduarddragu.anotherlauncher.data
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract.Attendees
 import android.provider.CalendarContract.Instances
 import android.util.Log
+import dev.eduarddragu.anotherlauncher.domain.Shown
+import dev.eduarddragu.anotherlauncher.domain.timeInFront
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -36,4 +40,24 @@ fun nextEvents(context: Context): List<Event> {
       generateSequence { if (it.moveToNext()) Event(it.getString(0).orEmpty().ifBlank { "Busy" }, it.getLong(1).toLocal()) else null }.toList()
     }
   }.onFailure { Log.w("Glance", "Calendar query failed", it) }.getOrNull().orEmpty()
+}
+
+/** How long an app was in front today, however it was opened. Zero without the usage access that's given by hand in Android's settings. */
+fun timeToday(context: Context, pkg: String): Long {
+  val now = System.currentTimeMillis()
+  val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+  return runCatching {
+    val events = context.getSystemService(UsageStatsManager::class.java).queryEvents(midnight, now)
+    val event = UsageEvents.Event()
+    val shown = buildList {
+      while (events.getNextEvent(event)) {
+        when (event.eventType) {
+          UsageEvents.Event.DEVICE_SHUTDOWN -> add(Shown(event.timeStamp, null, on = false))
+          UsageEvents.Event.ACTIVITY_RESUMED, UsageEvents.Event.ACTIVITY_PAUSED ->
+            if (event.packageName == pkg) add(Shown(event.timeStamp, event.className, event.eventType == UsageEvents.Event.ACTIVITY_RESUMED))
+        }
+      }
+    }
+    timeInFront(shown, midnight, now)
+  }.onFailure { Log.w("Glance", "No usage for $pkg", it) }.getOrDefault(0)
 }

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateSizeAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +43,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -187,15 +190,26 @@ private fun HomeTileView(model: LauncherModel, tile: HomeTile, canUngroup: Boole
     }
   }
   val colors = MaterialTheme.colorScheme
-  Tile({ onTap { if (tile.apps.size > 1) choosing = true else model.open(tile.apps.first()) } }, modifier, if (held) colors.surfaceContainerHighest else colors.surfaceVariant, menu = menu, menuOpen = menuOpen) {
-    // The drag sits inside the tile's own press, or that one would take every move after the long press.
-    Column(Modifier.fillMaxSize().then(drag).padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-      when {
-        group == null -> AppIcon(model, tile.apps.first(), Modifier.size(36.dp))
-        "mail" in group.lowercase() -> Icon(painterResource(R.drawable.ic_mail), contentDescription = null, Modifier.size(36.dp).scale(1.25f))
-        else -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { tile.apps.take(2).forEach { AppIcon(model, it, Modifier.size(28.dp)) } }
+  // A column each: no need to ask which.
+  val side = tile.apps.size in 2..tile.item.span
+  Tile({ onTap { if (tile.apps.size > 1) choosing = true else model.open(tile.apps.first()) } }, if (side) modifier.semantics { contentDescription = group.orEmpty() } else modifier, if (held) colors.surfaceContainerHighest else colors.surfaceVariant, menu = menu, menuOpen = menuOpen) {
+    // The drag sits inside the press, the tile's own or an app's in it, or that one would take every move after the long press.
+    if (side) {
+      Row(Modifier.fillMaxSize()) {
+        tile.apps.forEach { app ->
+          Named(app.label, Modifier.weight(1f).combinedClickable(role = Role.Button, onLongClickLabel = "Options", onLongClick = { menuOpen.value = true }) { onTap { model.open(app) } }.then(drag)) {
+            AppIcon(model, app, Modifier.size(36.dp))
+          }
+        }
       }
-      Text(group ?: tile.apps.first().label, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    } else {
+      Named(group ?: tile.apps.first().label, drag) {
+        when {
+          group == null -> AppIcon(model, tile.apps.first(), Modifier.size(36.dp))
+          "mail" in group.lowercase() -> Icon(painterResource(R.drawable.ic_mail), contentDescription = null, Modifier.size(36.dp).scale(1.25f))
+          else -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { tile.apps.take(2).forEach { AppIcon(model, it, Modifier.size(28.dp)) } }
+        }
+      }
     }
     if (resizing) {
       Box(Modifier.matchParentSize().border(1.5.dp, colors.primary, MaterialTheme.shapes.large))
@@ -205,3 +219,10 @@ private fun HomeTileView(model: LauncherModel, tile: HomeTile, canUngroup: Boole
   if (choosing) GroupSheet(model, tile) { choosing = false }
   if (editing) GroupEditor(model, tile) { editing = false }
 }
+
+@Composable
+private fun Named(name: String, modifier: Modifier, icon: @Composable () -> Unit) =
+  Column(modifier.fillMaxSize().padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    icon()
+    Text(name, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+  }
