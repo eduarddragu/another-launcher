@@ -8,9 +8,9 @@
   <a href="https://eduarddragu.dev"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/badge-by-dark.svg"><img alt="By eduarddragu.dev" src="docs/assets/badge-by-light.svg"></picture></a>
 </p>
 
-**(Another) home screen, built for me: the day at a glance, the few apps I use, and a question before Instagram.**
+**(Another) home screen, where my habits, reminders and ledger are a tap away and Instagram takes the long way round.**
 
-I kept picking up the phone for one thing and ending up on Instagram. Most launchers make everything quicker to open, and that's exactly the problem. This one puts the useful things on Home, makes them quick, and asks me why before it opens the others.
+Most launchers make everything quick to open, Instagram included. Here only the useful things are quick: the next habit, the shopping list and a new reminder, straight from the apps I'd already built. Instagram gets the long way round, and I get asked why.
 
 > Built for one Pixel, installed as a sideloaded APK. Sibling of [(Another) Habit Tracker](https://github.com/eduarddragu/another-habit-tracker), [(Another) Reminder App](https://github.com/eduarddragu/another-reminder-app) and [(Another) Ledger](https://github.com/eduarddragu/another-ledger), same palette.
 
@@ -20,12 +20,12 @@ Light and dark, both native. The light ones are here.
 
 <p align="center">
   <img src="docs/assets/screenshots/home.png" width="150" alt="Home: the clock in its orbit, the next event, the shopping list, today's habits and the apps">
+  <img src="docs/assets/screenshots/session.png" width="150" alt="The habit tracker, opened by Start on Home: a planet with 30 minutes left and today's topic">
   <img src="docs/assets/screenshots/add.png" width="150" alt="A quick reminder: one line, with Set time or place and Sort it later">
-  <img src="docs/assets/screenshots/group.png" width="150" alt="A group opened from its tile: which app to use">
   <img src="docs/assets/screenshots/apps.png" width="150" alt="Every other app, by letter, with the letters along the edge">
   <img src="docs/assets/screenshots/ask.png" width="150" alt="The question: what are you opening it for, with a habit offered instead">
 </p>
-<p align="center"><sub>Home · A quick reminder · A group · Everything else · The question</sub></p>
+<p align="center"><sub>Home · A session, from Home · A quick reminder · Everything else · The question</sub></p>
 
 ## What it does
 
@@ -33,7 +33,7 @@ Light and dark, both native. The light ones are here.
 
 **Puts the day on top.** The time sits inside a twelve-hour orbit, with a planet as its hand and the next alarm under it. Next to it are the date, the next event and a dot for each one in the days ahead. A tap opens the clock or the calendar.
 
-**Shows what's due.** The reminder that's due, or the list for the shop I've just walked into, with Done or Open right there. "Add" takes a line in a hurry: when and where can wait. Until I sort them, those lines show here too.
+**Shows what's due.** The reminder that's due, or the list for the shop I've just walked into, with Done or Open right there. "Add" takes a line in a hurry: when and where can wait. Until I sort it, that line shows here too, and from two on, how many are waiting.
 
 **Starts the next habit.** The next one still open, study first, and Start begins its session. There's a circle for each, filled once it's done.
 
