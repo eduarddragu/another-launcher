@@ -24,9 +24,9 @@ private val GeistMono = FontFamily(variable(R.font.geist_mono, FontWeight.Medium
 fun typography(dark: Boolean): Typography {
   val title = TextStyle(fontFamily = Outfit, fontWeight = if (dark) FontWeight.Normal else FontWeight.Medium)
   return Typography(
-    displayLarge = title.copy(fontSize = 78.sp, lineHeight = 78.sp, letterSpacing = (-3).sp),
-    displaySmall = title.copy(fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-1.2).sp),
-    titleLarge = title.copy(fontSize = 21.sp, lineHeight = 28.sp),
+    displayLarge = title.copy(fontSize = 56.sp, lineHeight = 56.sp, letterSpacing = (-2).sp),
+    displaySmall = title.copy(fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-0.9).sp),
+    titleLarge = title.copy(fontSize = 21.sp, lineHeight = 24.sp),
     titleMedium = TextStyle(fontFamily = DmSans, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
     titleSmall = title.copy(fontSize = 17.sp, lineHeight = 22.sp),
     bodyLarge = TextStyle(fontFamily = DmSans, fontSize = 16.sp, lineHeight = 24.sp),

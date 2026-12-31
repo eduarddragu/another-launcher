@@ -18,9 +18,23 @@ if ! grep -q '^aht.storeFile=' "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.proper
   exit 1
 fi
 
+pkg=dev.eduarddragu.anotherlauncher
+homes=(-a android.intent.action.MAIN -c android.intent.category.HOME)
+home() { adb shell cmd package resolve-activity --brief "${homes[@]}" | tail -1 | tr -d '\r'; }
+
 ./gradlew -q "$task"
+before="$(home)"
 adb install -r "$apk"
+# Replacing the app in use as Home can make Android forget the choice, though its role still names it: only a real change sets it again.
+sleep 3
+if [[ "$before" == "$pkg/"* && "$(home)" != "$before" ]]; then
+  other="$(adb shell cmd package query-activities --brief "${homes[@]}" | tr -d ' \r' | grep / | grep -v "^$pkg/" | head -1)"
+  adb shell cmd package set-home-activity "$other" >/dev/null
+  adb shell cmd package set-home-activity "$before" >/dev/null
+  echo "Set as Home again: $(home)"
+fi
 # Release builds: compile ahead of time right away instead of waiting for the phone to do it overnight.
-if [ "$variant" = release ]; then adb shell cmd package compile -m speed -f dev.eduarddragu.anotherlauncher >/dev/null; fi
-adb shell monkey -p dev.eduarddragu.anotherlauncher -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-echo "Installed ${variant} build and launched it."
+if [ "$variant" = release ]; then adb shell cmd package compile -m speed -f "$pkg" >/dev/null; fi
+# While the app was being replaced Android may have put another launcher on screen. Only then: on our own Home this would open the list.
+if [[ "$(home)" == "$pkg/"* ]] && ! adb shell dumpsys activity activities | grep "Hist .*$pkg/" >/dev/null; then adb shell am start "${homes[@]}" >/dev/null; fi
+echo "Installed ${variant} build."

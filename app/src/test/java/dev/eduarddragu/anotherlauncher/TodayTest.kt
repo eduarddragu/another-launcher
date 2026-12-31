@@ -4,6 +4,8 @@ import dev.eduarddragu.anotherlauncher.domain.Habit
 import dev.eduarddragu.anotherlauncher.domain.HabitState
 import dev.eduarddragu.anotherlauncher.domain.Today
 import dev.eduarddragu.anotherlauncher.domain.circles
+import dev.eduarddragu.anotherlauncher.domain.week
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -34,6 +36,12 @@ class TodayTest {
     assertTrue(Today(null, listOf(off, habit("Study", HabitState.DONE))).allDone)
     assertFalse(Today(null, listOf(habit("Study", HabitState.DONE), habit("Chores", HabitState.OPEN))).allDone)
     assertFalse(Today(emptyList(), null).allDone)
+  }
+
+  @Test
+  fun `the week starts today and counts each day, into the next month too`() {
+    val today = LocalDate.of(2026, 12, 31)
+    assertEquals(listOf(2, 1, 0, 0, 0, 0, 1), week(today, listOf(today, today, today.plusDays(1), today.plusDays(6), today.plusDays(7))))
   }
 
   @Test

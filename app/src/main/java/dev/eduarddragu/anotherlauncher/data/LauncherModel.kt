@@ -9,7 +9,11 @@ import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -20,6 +24,7 @@ import android.provider.MediaStore
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
@@ -33,20 +38,31 @@ import dev.eduarddragu.anotherlauncher.domain.App
 import dev.eduarddragu.anotherlauncher.domain.Due
 import dev.eduarddragu.anotherlauncher.domain.Frame
 import dev.eduarddragu.anotherlauncher.domain.Habit
+import dev.eduarddragu.anotherlauncher.domain.HabitState
 import dev.eduarddragu.anotherlauncher.domain.Item
+import dev.eduarddragu.anotherlauncher.domain.MAX_ROWS
 import dev.eduarddragu.anotherlauncher.domain.Today
+import dev.eduarddragu.anotherlauncher.domain.arranged
+import dev.eduarddragu.anotherlauncher.domain.cells
+import dev.eduarddragu.anotherlauncher.domain.fits
 import dev.eduarddragu.anotherlauncher.domain.frame
 import dev.eduarddragu.anotherlauncher.domain.glyph
+import dev.eduarddragu.anotherlauncher.domain.leavesEdge
 import dev.eduarddragu.anotherlauncher.domain.opened
 import dev.eduarddragu.anotherlauncher.domain.opensOn
 import dev.eduarddragu.anotherlauncher.domain.regrouped
+import dev.eduarddragu.anotherlauncher.domain.renewed
+import dev.eduarddragu.anotherlauncher.domain.shrink
 import dev.eduarddragu.anotherlauncher.domain.sortName
+import dev.eduarddragu.anotherlauncher.domain.ungrouped
 import dev.eduarddragu.anotherlauncher.domain.without
+import dev.eduarddragu.anotherlauncher.domain.withoutShadow
 import java.text.Collator
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -59,21 +75,22 @@ sealed interface Screen {
   data class Ask(val app: App) : Screen
 }
 
-/** An app's icon in one colour, to tint, or the full one when it can't be drawn that way. */
-class Icon(val image: ImageBitmap, val tintable: Boolean)
-
 const val HABITS = "dev.eduarddragu.anotherhabittracker"
 const val REMINDERS = "dev.eduarddragu.anotherreminderapp"
 const val LEDGER = "dev.eduarddragu.anotherledger"
 
-private const val CLOCK = "com.google.android.deskclock"
+/** Apps whose own icon says nothing in one colour, or something wrong, and what's drawn instead. */
+private val DRAWN =
+  mapOf(
+    "com.google.android.deskclock" to R.drawable.ic_clock,
+    "com.google.android.calendar" to R.drawable.ic_calendar,
+    "com.android.stk" to R.drawable.ic_sim,
+    "com.duolingo" to R.drawable.ic_owl,
+  )
 
 /** Feeds kept out of sight from the start, installed or not. YouTube is left out: it's also a tool. */
 private val FEEDS =
   setOf("com.instagram.android", "com.instagram.barcelona", "com.zhiliaoapp.musically", "com.facebook.katana", "com.reddit.frontpage", "com.twitter.android", "com.snapchat.android")
-
-/** As many tiles as Home fits without scrolling: four rows of four. */
-const val MAX_HOME = 16
 
 /** A tile on Home with the apps behind it that are installed right now. */
 data class HomeTile(val item: Item, val apps: List<App>)
@@ -82,10 +99,24 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
   private val prefs = application.getSharedPreferences("launcher", Application.MODE_PRIVATE)
   private val launcherApps = application.getSystemService(LauncherApps::class.java)
   private val user = Process.myUserHandle()
-  private val icons = ConcurrentHashMap<String, Icon>()
+  private val icons = ConcurrentHashMap<String, ImageBitmap>()
 
   var screen by mutableStateOf<Screen>(Screen.Home)
+
+  /** Goes up with the home button, so what's open over Home closes. */
+  var homePressed by mutableIntStateOf(0)
+    private set
+
+  fun goHome() {
+    screen = Screen.Home
+    homePressed++
+  }
+
   var apps by mutableStateOf(emptyList<App>())
+    private set
+
+  /** Goes up whenever icons may have changed: an update can bring a new one and leave [apps] the same. */
+  var iconsRead by mutableIntStateOf(0)
     private set
 
   /** What's on Home, in order. An uninstalled app keeps its place here, so an update doesn't lose it. */
@@ -114,6 +145,7 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
     private set
 
   private var reading: Job? = null
+  private var listing: Job? = null
 
   private val siblings =
     object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -144,17 +176,28 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
   }
 
   private fun reload() {
-    viewModelScope.launch {
-      val found = withContext(Dispatchers.IO) {
-        icons.clear()
-        val byName = compareBy(Collator.getInstance(), ::sortName)
-        launcherApps.getActivityList(null, user).filter { it.componentName.packageName != getApplication<Application>().packageName }
-          .map { App(it.componentName.flattenToString(), it.componentName.packageName, it.label.toString()) }.sortedWith(byName)
+    // Two at once could finish in the wrong order, and the older list would stay.
+    listing?.cancel()
+    listing = viewModelScope.launch {
+      icons.clear()
+      var found = installed()
+      // Home waits for the list, so it can't do without: a phone always has apps, and none means Android couldn't answer.
+      while (found.isEmpty()) {
+        delay(1_000)
+        found = installed()
       }
       apps = found
+      iconsRead++
       watchSiblings()
-      if (!prefs.contains(KEY_HOME) && found.isNotEmpty()) saveHome(firstHome(found))
+      saveHome(if (prefs.contains(KEY_HOME)) home.renewed(found) else firstHome(found))
     }
+  }
+
+  private suspend fun installed(): List<App> = withContext(Dispatchers.IO) {
+    runCatching {
+      launcherApps.getActivityList(null, user).filter { it.componentName.packageName != getApplication<Application>().packageName }
+        .map { App(it.componentName.flattenToString(), it.componentName.packageName, it.label.toString()) }.sortedWith(compareBy(Collator.getInstance(), ::sortName))
+    }.onFailure { Log.w(TAG, "Can't list the apps", it) }.getOrDefault(emptyList())
   }
 
   /** The first Home: a few common apps, if they're there, with the mail ones together. */
@@ -175,29 +218,67 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
     return single + listOf(Item.group("Email", mail)).filter { mail.isNotEmpty() }
   }
 
-  /** Off the main thread. */
-  fun icon(app: App): Icon? =
+  /** The icon if it has been drawn already. */
+  fun drawnIcon(app: App): ImageBitmap? = icons[app.id]
+
+  /** In one colour, to tint. Off the main thread. */
+  fun icon(app: App): ImageBitmap? =
     icons[app.id] ?: runCatching { info(app)?.let(::render) }.onFailure { Log.w(TAG, "No icon for ${app.id}", it) }.getOrNull()?.also { icons[app.id] = it }
 
   private fun info(app: App): LauncherActivityInfo? = launcherApps.getActivityList(app.pkg, user).firstOrNull { it.componentName.flattenToString() == app.id }
 
-  private fun render(info: LauncherActivityInfo): Icon {
+  private fun render(info: LauncherActivityInfo): ImageBitmap {
     val icon = info.getIcon(0)
-    val mono = if (info.componentName.packageName == CLOCK) getApplication<Application>().getDrawable(R.drawable.ic_clock) else (icon as? AdaptiveIconDrawable)?.monochrome
-    val full = Bitmap.createBitmap(DRAW_PX, DRAW_PX, Bitmap.Config.ARGB_8888)
-    (mono ?: icon).apply { setBounds(0, 0, DRAW_PX, DRAW_PX) }.draw(Canvas(full))
-    val pixels = IntArray(DRAW_PX * DRAW_PX).also { full.getPixels(it, 0, DRAW_PX, 0, 0, DRAW_PX, DRAW_PX) }
-    val drawing = if (mono != null) pixels else glyph(pixels, DRAW_PX)
-    if (drawing != null) full.setPixels(drawing, 0, DRAW_PX, 0, 0, DRAW_PX, DRAW_PX)
-    val from = frame(drawing ?: pixels, DRAW_PX) ?: Frame(0, 0, DRAW_PX)
-    val image = Bitmap.createBitmap(ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888)
-    Canvas(image).apply {
-      val scale = (ICON_PX - 2f * MARGIN_PX) / from.side
-      translate(MARGIN_PX.toFloat(), MARGIN_PX.toFloat())
-      scale(scale, scale)
-      drawBitmap(full, -from.left.toFloat(), -from.top.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG))
+    val layers = icon as? AdaptiveIconDrawable
+    val mono = DRAWN[info.componentName.packageName]?.let { getApplication<Application>().getDrawable(it) } ?: layers?.monochrome
+    val drawing =
+      when {
+        mono != null -> withoutShadow(pixels(mono))
+        // Without the mask: only the middle two thirds of the layers ever show.
+        layers != null -> {
+          fun middle(vararg parts: Drawable?) = pixels(*parts, outset = DRAW_PX / 4)
+          val foreground = middle(layers.foreground)
+          if (leavesEdge(foreground, DRAW_PX)) {
+            glyph(middle(layers.background, layers.foreground), DRAW_PX, middle(layers.background))
+          } else {
+            // A little closer: the faint rim such a picture ends with would count as part of the drawing.
+            glyph(pixels(layers.foreground, outset = DRAW_PX * 5 / 16), DRAW_PX)
+          }
+        }
+        else -> glyph(pixels(icon), DRAW_PX)
+      } ?: letter(info.label.toString())
+    val image = shrink(drawing, DRAW_PX, frame(drawing, DRAW_PX) ?: Frame(0, 0, DRAW_PX), ICON_PX)
+    return Bitmap.createBitmap(image, ICON_PX, ICON_PX, Bitmap.Config.ARGB_8888).asImageBitmap()
+  }
+
+  private fun pixels(vararg layers: Drawable?, outset: Int = 0) = pixels { canvas ->
+    layers.forEach {
+      it?.setBounds(-outset, -outset, DRAW_PX + outset, DRAW_PX + outset)
+      it?.draw(canvas)
     }
-    return Icon(image.asImageBitmap(), drawing != null)
+  }
+
+  private fun pixels(draw: (Canvas) -> Unit): IntArray {
+    val bitmap = Bitmap.createBitmap(DRAW_PX, DRAW_PX, Bitmap.Config.ARGB_8888)
+    draw(Canvas(bitmap))
+    return IntArray(DRAW_PX * DRAW_PX).also { bitmap.getPixels(it, 0, DRAW_PX, 0, 0, DRAW_PX, DRAW_PX) }
+  }
+
+  /** For an icon that can't be one colour (a photo, a painting): the app's initial, cut out of a disc. */
+  private fun letter(label: String) = pixels { canvas ->
+    val middle = DRAW_PX / 2f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    canvas.drawCircle(middle, middle, middle, paint)
+    paint.apply {
+      typeface = getApplication<Application>().resources.getFont(R.font.outfit)
+      fontVariationSettings = "'wght' 600"
+      textSize = DRAW_PX * 0.62f
+      textAlign = Paint.Align.CENTER
+      xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+    }
+    val initial = (label.firstOrNull(Char::isLetterOrDigit) ?: '?').uppercase()
+    val bounds = Rect().also { paint.getTextBounds(initial, 0, initial.length, it) }
+    canvas.drawText(initial, middle, middle - bounds.exactCenterY(), paint)
   }
 
   fun app(pkg: String) = apps.firstOrNull { it.pkg == pkg }
@@ -223,19 +304,38 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
   /** The habit's page, or the habit tracker's home. */
   fun openHabits(habit: Habit? = null) = openSibling(HABITS) { if (habit != null) putExtra("open_habit_id", habit.id) else putExtra("open_home", true) }
 
-  /** Starts the habit's usual session and shows it. */
-  fun startHabit(habit: Habit) = ask(HABITS_URI, "start", habit.id.toString()) { openHabits() }
+  /** Starts the habit's usual session if it's still to do, and shows the habit tracker. */
+  fun goOn(habit: Habit) {
+    if (habit.state == HabitState.OPEN) ask(HABITS_URI, "start", habit.id.toString()) { openHabits() } else openHabits()
+  }
 
   /** The place's list, or the reminder app. */
-  fun openDue(due: Due) = openSibling(REMINDERS) { due.placeId?.let { putExtra("place_id", it) } }
+  fun openDue(due: Due?) = openSibling(REMINDERS) { due?.placeId?.let { putExtra("place_id", it) } }
 
   fun finishDue(due: Due) = ask(REMINDERS_URI, "done", due.id.toString(), Bundle().apply { due.at?.let { putLong("at", it) } })
 
+  /** What's being written in a hurry. Kept until it's saved, so closing the sheet by mistake loses nothing. */
+  var draft by mutableStateOf("")
+
+  /** Saves [draft] as a reminder with no time or place yet, to sort out later in the reminder app. */
+  fun saveDraft() {
+    val text = draft.trim()
+    if (text.isEmpty()) return
+    ask(REMINDERS_URI, "note", text, answers = true) { if (draft.trim() == text) draft = "" }
+  }
+
+  /** Takes [draft] to the reminder app's own editor, for a time or a place right away. */
+  fun finishDraft() {
+    val text = draft.trim()
+    if (openSibling(REMINDERS) { if (text.isEmpty()) putExtra("new", "time") else setAction(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text) }) draft = ""
+  }
+
   private fun openSibling(pkg: String, extras: Intent.() -> Unit) = start(Intent().setClassName(pkg, "$pkg.MainActivity").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP).apply(extras))
 
-  private fun ask(uri: Uri, method: String, arg: String, extras: Bundle? = null, then: () -> Unit = {}) {
+  /** [answers]: the sibling confirms it, and silence means it's too old to know [method]. */
+  private fun ask(uri: Uri, method: String, arg: String, extras: Bundle? = null, answers: Boolean = false, then: () -> Unit = {}) {
     viewModelScope.launch {
-      val answer = withContext(Dispatchers.IO) { runCatching { getApplication<Application>().contentResolver.call(uri, method, arg, extras) } }
+      val answer = withContext(Dispatchers.IO) { runCatching { getApplication<Application>().contentResolver.call(uri, method, arg, extras).also { check(!answers || it != null) } } }
       start { answer.getOrThrow() }
       if (answer.isSuccess) then()
     }
@@ -243,36 +343,37 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
 
   fun showInfo(app: App) = start { launcherApps.startAppDetailsActivity(ComponentName.unflattenFromString(app.id), user, null, null) }
 
-  /** Whatever fails to open says so: the home screen itself never crashes over it. */
-  private fun start(action: () -> Unit) {
+  /** Whatever fails says so: the home screen itself never crashes over it. Whether it worked. */
+  private fun start(action: () -> Unit): Boolean =
     runCatching(action).onFailure {
-      Log.w(TAG, "Couldn't open", it)
-      Toast.makeText(getApplication(), "That didn't open.", Toast.LENGTH_SHORT).show()
-    }
-  }
+      Log.w(TAG, "Failed", it)
+      Toast.makeText(getApplication(), "That didn't work.", Toast.LENGTH_SHORT).show()
+    }.isSuccess
 
   fun homeTiles(): List<HomeTile> =
-    home.map { item -> HomeTile(item, item.ids.mapNotNull { id -> apps.firstOrNull { it.id == id } }) }.filter { it.apps.isNotEmpty() }.take(MAX_HOME)
+    home.map { item -> HomeTile(item, item.ids.mapNotNull { id -> apps.firstOrNull { it.id == id } }) }.filter { it.apps.isNotEmpty() }
+      .let { tiles -> tiles.take(tiles.map { it.item }.cells().count { it.row < MAX_ROWS }) }
 
   /** Everything Home already shows, inside a group or not. */
   fun idsOnHome(): Set<String> = (homeTiles().flatMap { it.apps } + listOfNotNull(app(REMINDERS), app(HABITS), app(LEDGER))).map { it.id }.toSet()
 
   /** On Home with a tile of its own. */
-  fun onHome(app: App) = Item(listOf(app.id)) in home
+  fun onHome(app: App) = home.any { it.isJust(app) }
 
-  fun toggleHome(app: App) = Item(listOf(app.id)).let { saveHome(if (it in home) home - it else home + it) }
+  private fun Item.isJust(app: App) = name == null && ids == listOf(app.id)
 
-  /** Swaps places with the neighbour you can see, [by] one step. */
-  fun move(tile: HomeTile, by: Int) {
-    val shown = homeTiles()
-    val other = shown.getOrNull(shown.indexOf(tile) + by)?.item ?: return
-    saveHome(home.map { if (it == tile.item) other else if (it == other) tile.item else it })
-  }
+  fun toggleHome(app: App) = saveHome(if (onHome(app)) home.filterNot { it.isJust(app) } else home + Item(listOf(app.id)))
+
+  /** Whether Home has room for one more app. */
+  fun hasRoom() = (homeTiles().map { it.item } + Item(emptyList())).fits()
+
+  /** Home with the tiles in sight in this [order]. */
+  fun arrange(order: List<Item>) = saveHome(home.arranged(order))
 
   fun group(tile: HomeTile, name: String, ids: List<String>) = saveHome(home.regrouped(tile.item, Item.group(name, ids)))
 
   /** Gives every app of a group its own tile back. */
-  fun ungroup(tile: HomeTile) = saveHome(home.flatMap { item -> if (item == tile.item) item.ids.map { Item(listOf(it)) } else listOf(item) })
+  fun ungroup(tile: HomeTile) = saveHome(home.ungrouped(tile.item))
 
   /** Keeping an app out of sight also takes it off Home. */
   fun toggleHidden(app: App) {
@@ -283,7 +384,7 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
 
   private fun saveHome(items: List<Item>) {
     home = items
-    prefs.edit { putString(KEY_HOME, items.joinToString("\n", transform = Item::line)) }
+    prefs.edit { putString(KEY_HOME, home.joinToString("\n", transform = Item::line)) }
   }
 
   private companion object {
@@ -291,8 +392,7 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
     const val KEY_HOME = "tiles"
     const val KEY_HIDDEN = "hidden"
     const val KEY_OPENS = "opens_"
-    const val DRAW_PX = 324
-    const val ICON_PX = 132
-    const val MARGIN_PX = 7
+    const val DRAW_PX = 288
+    const val ICON_PX = 96
   }
 }

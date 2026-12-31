@@ -38,12 +38,20 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- Also a normal app, so it can be tried before it becomes the default home. -->
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
+            <!-- No LAUNCHER: opened like a normal app, it would be a second copy next to the real Home. -->
         </activity>
+        <service
+            android:name=".PlainWallpaper"
+            android:exported="true"
+            android:label="@string/plain_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/plain_wallpaper" />
+        </service>
     </application>
 
 </manifest>

@@ -14,12 +14,13 @@ Personal Android launcher (Kotlin, Jetpack Compose, Material 3). Sibling of `ano
 ## Layout
 
 - `domain/Launcher.kt`: pure Kotlin, unit tested (search, letters, the tiles of Home and their groups, the clock's orbit, opens per day).
-- `domain/Glyph.kt`: turns a full-colour icon into a one-colour drawing when an app has none, and centres every icon at the same size. Unit tested.
+- `domain/Glyph.kt`: turns a full-colour icon into a one-colour drawing when an app has none (what stands out from its background layer, or from the colour or gradient at its edge; the model draws the app's initial when that fails), drops shadows, and centres every icon at the same size. The few it can't save are drawn by hand (`DRAWN` in the model). Unit tested. Tune it on real icons, many at once: a fix for one easily spoils another.
 - `data/LauncherModel.kt`: installed apps (`LauncherApps`, the main profile only), what's on Home and what's kept out of sight (SharedPreferences), icons, and every way of opening something. `data/Glance.kt`: next alarm and next event.
-- `domain/Today.kt`, `data/Siblings.kt`, `ui/Siblings.kt`: what the siblings share (their `GlanceProvider`, behind a signature permission), what comes next (`Today.next`, tested) and its tiles. A sibling that's missing or too old falls back to a tile that only opens it. The model watches both providers and Home reads again every minute.
-- `ui/`: `Home`, `AppList`, `Ask` (the question), `Group` (the chooser and the editor), switched in `Launcher.kt` by `LauncherModel.screen`. `MainActivity` goes back to Home on stop and on the home button.
-- Home never scrolls: rows share the height by weight, up to `MAX_HOME` tiles.
-- Colour is for the alarm, the day and its next event, the siblings' names, and what's next (ember for a reminder, butter for a habit). Everything else, the ledger included, stays in the text colour.
+- `domain/Today.kt`, `data/Siblings.kt`, `ui/Siblings.kt`: what the siblings share (their `GlanceProvider`, behind a signature permission), what comes next (`Today.next`, tested) and its tiles. A sibling that's too old or doesn't answer falls back to a tile that only opens it; one that isn't installed has no tile. The model watches both providers and Home reads again every minute.
+- `ui/`: `Home`, `AppList` and `Ask` (the question), switched in `Launcher.kt` by `LauncherModel.screen`; `Group` (the chooser and the editor) and `QuickReminder` open over Home and close with the home button. `MainActivity` goes back to Home on stop and on the home button. A swipe up from the bottom edge reaches it only as the home button, so that, made on Home with nothing open over it, opens the list. The list's letters sit in the right margin (`LetterRail`): the list follows the finger, a tick per letter.
+- `PlainWallpaper`: a wallpaper in Home's background colour, day and night. The swipe home shows the wallpaper before any launcher but the built-in one, so a picture there flashes by; it's for the home screen only, chosen in Android's own preview.
+- Home never scrolls: rows share the height by weight, up to `MAX_ROWS` of `COLUMNS`. A tile is one to four columns wide (`Item.span`), and one that no longer fits its row starts the next (`cells`, tested). `ui/HomeTiles.kt` places them and lets them be dragged and resized: while one is held only the places change, never the order they're composed in, or the gesture would be lost.
+- Colour is for the alarm, the day and its next event, the siblings' names, reminders still to sort, and what's next (an ember tile for a reminder that's due, a butter Start for a habit). Everything else, the ledger included, stays in the text colour.
 - Outfit replaces the siblings' Cormorant Garamond for titles and numbers, on purpose. At night titles are a step thinner and the text a little darker than the siblings': large near-white text glares.
 
 ## Next
@@ -28,5 +29,5 @@ A time limit for each reason in the question, enforced by the habit tracker's Sc
 
 ## Build and device
 
-- `scripts/install.sh [release|debug]` builds, installs with `adb install -r` and launches. Bump `versionCode` for every build installed on the phone.
-- Try changes on the emulator first (AVD `launcher`, always `adb -s emulator-5580`): a broken home screen is a bad thing to find on the phone. If it happens there, `adb shell cmd package set-home-activity` brings back another launcher.
+- `scripts/install.sh [release|debug]` builds and installs with `adb install -r`. The launcher opens only as Home: started like a normal app it would run twice. Bump `versionCode` for every build installed on the phone. Always install with the script: replacing the app in use as Home can make Android forget the choice, and it sets it again.
+- Try changes on the emulator first, at the phone's own size (`wm size 1008x2244`, `wm density 360`) (AVD `launcher`, always `adb -s emulator-5580`): a broken home screen is a bad thing to find on the phone. If it happens there, `adb shell cmd package set-home-activity` brings back another launcher. After touching `MainActivity` or `ui/HomeTiles.kt`, run `scripts/check-gesture.sh`: no unit test covers the swipe from the bottom edge, which Android owns, or the drags.

@@ -38,7 +38,7 @@ fun Ask(model: LauncherModel, app: App) {
   val opens = remember(app) { model.opensToday(app) }
   Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp)) {
     // The question scrolls if large text needs the room; the buttons always stay in reach.
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 72.dp), Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 32.dp), Arrangement.spacedBy(16.dp, Alignment.Bottom)) {
       // Only what went through here: a notification opens the app without asking.
       val count = when (opens) {
         0 -> "not opened from here today"
@@ -59,7 +59,7 @@ fun Ask(model: LauncherModel, app: App) {
       val next = today?.next
       // Nothing to offer once every habit is done.
       model.app(HABITS)?.takeIf { next != null || today?.habits == null }?.let { habits ->
-        Tile({ if (next == null) model.open(habits) else if (next.state == HabitState.OPEN) model.startHabit(next) else model.openHabits() }, Modifier.fillMaxWidth()) {
+        Tile({ if (next == null) model.open(habits) else model.goOn(next) }, Modifier.fillMaxWidth()) {
           Row(Modifier.fillMaxWidth().padding(20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
               Label(if (next == null) "Or, five minutes of" else if (next.state == HabitState.OPEN) "Or, ${next.minutes} minutes of" else "Or go back to")

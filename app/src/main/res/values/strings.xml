@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">(Another) Launcher</string>
+    <string name="plain_wallpaper">Plain, to match Home</string>
 </resources>

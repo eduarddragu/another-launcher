@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ledger's own book, cropped to its lines and thinner: on Home it's a watermark, 150dp wide. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="150dp"
+    android:height="121dp"
+    android:viewportWidth="49.9"
+    android:viewportHeight="40.25">
+    <group
+        android:translateX="-29.05"
+        android:translateY="-34.75">
+        <path
+            android:pathData="M54,40 C47,36 38,35 30,36 L30,70 C38,69 47,70 54,74 C61,70 70,69 78,70 L78,36 C70,35 61,36 54,40 Z M54,40 L54,74"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="1.9"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M36,46 L48,47 M36,53 L48,54 M36,60 L44,60.5 M60,47 L72,46 M60,54 L72,53 M60,60.5 L68,60"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="1.4"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

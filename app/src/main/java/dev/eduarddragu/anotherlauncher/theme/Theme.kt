@@ -18,11 +18,8 @@ private val LightColors =
     onPrimaryContainer = Light.text,
     secondary = Light.butter,
     onSecondary = Light.background,
-    // Butter for the habits. Material uses it for little else.
-    secondaryContainer = Light.butterContainer,
+    secondaryContainer = Light.accentContainer,
     onSecondaryContainer = Light.text,
-    tertiaryContainer = Light.accentContainer,
-    onTertiaryContainer = Light.text,
     background = Light.background,
     onBackground = Light.text,
     surface = Light.background,
@@ -36,15 +33,7 @@ private val LightColors =
     surfaceContainerHighest = Light.border,
     outline = Light.borderStrong,
     outlineVariant = Light.border,
-    // Without these the snackbar and a few components fall back to Material's baseline purple-grey.
-    tertiary = Light.muted,
-    onTertiary = Light.background,
-    inverseSurface = Light.text,
-    inverseOnSurface = Light.background,
-    inversePrimary = Dark.accent,
     surfaceTint = Color.Transparent,
-    // Errors speak in the accent, like the rest of the app, not in Material red.
-    error = Light.accent,
   )
 
 private val DarkColors =
@@ -55,10 +44,8 @@ private val DarkColors =
     onPrimaryContainer = Dark.text,
     secondary = Dark.butter,
     onSecondary = Dark.background,
-    secondaryContainer = Dark.butterContainer,
+    secondaryContainer = Dark.accentContainer,
     onSecondaryContainer = Dark.text,
-    tertiaryContainer = Dark.accentContainer,
-    onTertiaryContainer = Dark.text,
     background = Dark.background,
     onBackground = Dark.text,
     surface = Dark.background,
@@ -71,17 +58,8 @@ private val DarkColors =
     surfaceContainerHigh = Dark.subtle,
     surfaceContainerHighest = Dark.borderStrong,
     outline = Dark.borderStrong,
-    // One step lighter than the plain border: on the dark background the border color nearly vanishes
-    // (missed days, empty heatmap cells, hairlines).
     outlineVariant = Dark.borderStrong,
-    tertiary = Dark.muted,
-    onTertiary = Dark.background,
-    // The site's dark invert-bg: a little softer than the text color, so snackbars don't glare.
-    inverseSurface = Color(0xFFECE6DD),
-    inverseOnSurface = Dark.background,
-    inversePrimary = Light.accent,
     surfaceTint = Color.Transparent,
-    error = Dark.accent,
   )
 
 /** Controls are medium, every tile is large. */

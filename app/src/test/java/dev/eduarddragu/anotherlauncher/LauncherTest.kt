@@ -1,17 +1,27 @@
 package dev.eduarddragu.anotherlauncher
 
 import dev.eduarddragu.anotherlauncher.domain.App
+import dev.eduarddragu.anotherlauncher.domain.Cell
 import dev.eduarddragu.anotherlauncher.domain.Frame
 import dev.eduarddragu.anotherlauncher.domain.Item
+import dev.eduarddragu.anotherlauncher.domain.arranged
+import dev.eduarddragu.anotherlauncher.domain.cells
+import dev.eduarddragu.anotherlauncher.domain.fits
 import dev.eduarddragu.anotherlauncher.domain.frame
 import dev.eduarddragu.anotherlauncher.domain.glyph
+import dev.eduarddragu.anotherlauncher.domain.leavesEdge
 import dev.eduarddragu.anotherlauncher.domain.opened
 import dev.eduarddragu.anotherlauncher.domain.opensOn
 import dev.eduarddragu.anotherlauncher.domain.orbitDegrees
 import dev.eduarddragu.anotherlauncher.domain.regrouped
+import dev.eduarddragu.anotherlauncher.domain.renewed
+import dev.eduarddragu.anotherlauncher.domain.resized
 import dev.eduarddragu.anotherlauncher.domain.search
 import dev.eduarddragu.anotherlauncher.domain.section
+import dev.eduarddragu.anotherlauncher.domain.shrink
+import dev.eduarddragu.anotherlauncher.domain.ungrouped
 import dev.eduarddragu.anotherlauncher.domain.without
+import dev.eduarddragu.anotherlauncher.domain.withoutShadow
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
@@ -56,6 +66,28 @@ class LauncherTest {
     assertEquals(emptyList<Item>(), listOf(b).without { it == "b" })
   }
 
+  @Test
+  fun `apps leave a group without being on Home twice`() {
+    val (a, b, c) = listOf("a", "b", "c").map { Item(listOf(it)) }
+    val mail = Item.group("Mail", listOf("b", "a"))
+    assertEquals(listOf(c, b, a), listOf(c, mail).ungrouped(mail))
+    assertEquals(listOf(a, b, c), listOf(a, mail, c).ungrouped(mail))
+  }
+
+  @Test
+  fun `tiles take the order they were dragged into, around one that isn't showing`() {
+    val (a, b, c, gone) = listOf("a", "b", "c", "gone").map { Item(listOf(it)) }
+    assertEquals(listOf(c, gone, a, b), listOf(a, gone, b, c).arranged(listOf(c, a, b)))
+  }
+
+  @Test
+  fun `an app that changes icon keeps its tile, and one that's gone its place`() {
+    val apps = listOf(App("a/new", "a", "A"), App("b/one", "b", "B"), App("b/two", "b", "B"))
+    val home = listOf(Item(listOf("a/old")), Item.group("Mail", listOf("a/old", "b/one")), Item(listOf("b/gone")), Item(listOf("c/x")))
+    assertEquals(listOf(Item(listOf("a/new")), Item.group("Mail", listOf("a/new", "b/one")), Item(listOf("b/gone")), Item(listOf("c/x"))), home.renewed(apps))
+    assertEquals(listOf(Item(listOf("a/new"))), listOf(Item(listOf("a/old")), Item(listOf("a/new"))).renewed(apps))
+  }
+
   /** Six by six, an ARGB colour for each character. */
   private fun picture(vararg rows: String) = rows.joinToString("").map { mapOf('.' to 0, 'g' to 0xFF20B040.toInt(), 'w' to 0xFFFFFFFF.toInt()).getValue(it) }.toIntArray()
 
@@ -66,14 +98,70 @@ class LauncherTest {
     assertEquals(3, drawing.count { it != 0 })
     assertNull(glyph(picture("gggggg", "gggggg", "gggggg", "gggggg", "gggggg", "gggggg"), 6))
     assertNull(glyph(picture("......", "......", "......", "......", "......", "......"), 6))
-    val word = glyph(picture("gggggg", "gggggg", "gwwwwg", "gggggg", "gggggg", "gggggg"), 6)!!
-    assertEquals(listOf(13, 14, 15, 16), word.indices.filter { word[it] == 0 })
+    val eyes = glyph(picture("gggggg", "gggggg", "gwwwwg", "gwwwwg", "gggggg", "gggggg"), 6)!!
+    assertEquals(listOf(13, 14, 15, 16, 19, 20, 21, 22), eyes.indices.filter { eyes[it] == 0 })
+    assertEquals("round corners", true, eyes[0] ushr 24 < 255 && eyes[2] ushr 24 == 255)
+  }
+
+  @Test
+  fun `a gradient stays behind the drawing, known from the app or guessed from the edge`() {
+    val size = 40
+    fun behind(at: Int) = (0xFF shl 24) or (at / size * 5 shl 16) or 0x80
+    val gradient = IntArray(size * size, ::behind)
+    val square = (0 until size * size).filter { it / size in 15..24 && it % size in 15..24 }
+    val icon = gradient.copyOf().also { for (at in square) it[at] = -1 }
+    for (known in listOf(null, gradient)) {
+      val drawing = glyph(icon, size, known)!!
+      assertEquals(square, drawing.indices.filter { drawing[it] != 0 })
+    }
+  }
+
+  @Test
+  fun `a foreground that fills the icon hides the background`() {
+    assertEquals(false, leavesEdge(picture("www", "www", "www"), 3))
+    assertEquals(true, leavesEdge(picture("...", ".w.", "..."), 3))
+  }
+
+  @Test
+  fun `a shadow goes, a drawing stays`() = assertEquals(listOf(0, 255), withoutShadow(intArrayOf(40 shl 24, 255 shl 24)).map { it ushr 24 })
+
+  @Test
+  fun `a smaller icon averages what it covers`() {
+    val half = picture("ww..", "ww..", "ww..", "ww..").let { shrink(it, 4, Frame(1, 0, 4), 2) }
+    assertEquals(listOf(127, 0, 127, 0), half.map { it ushr 24 })
   }
 
   @Test
   fun `every icon is framed in the middle of its drawing`() {
     assertEquals(Frame(2, 2, 4), frame(picture("......", "......", "......", "..wwww", "..wwww", "......"), 6))
     assertNull(frame(IntArray(36), 6))
+  }
+
+  private fun tiles(vararg spans: Int) = spans.mapIndexed { i, span -> Item(listOf("app/$i"), span = span) }
+
+  @Test
+  fun `a tile that doesn't fit its row starts the next`() {
+    assertEquals(listOf(Cell(0, 0), Cell(0, 2), Cell(0, 3), Cell(1, 0)), tiles(2, 1, 1, 1).cells())
+    assertEquals(listOf(Cell(0, 0), Cell(1, 0), Cell(1, 2)), tiles(3, 2, 1).cells())
+    assertEquals(listOf(true, false, false), listOf(tiles(4, 4, 4), tiles(4, 4, 4, 1), tiles(3, 2, 3, 2)).map { it.fits() })
+  }
+
+  @Test
+  fun `a wider tile stays on its row, and those before it make room at the end of one`() {
+    val (a, b, c, d) = tiles(1, 1, 1, 1)
+    val row = listOf(a, b, c, d)
+    assertEquals(listOf(a, b.copy(span = 2), c, d), row.resized(b, 2))
+    assertEquals(listOf(a, b, d.copy(span = 2), c), row.resized(d, 2))
+    assertEquals(listOf(d.copy(span = 4), a, b, c), row.resized(d, 4))
+    assertEquals(row, listOf(a, b.copy(span = 2), c, d).resized(b.copy(span = 2), 1))
+  }
+
+  @Test
+  fun `a width is saved, and kept by a group made in its place`() {
+    val wide = listOf(Item(listOf("a/b"), span = 2), Item(listOf("a/b", "c/d"), "3", 4), Item(listOf("c/d"), "3"))
+    assertEquals(wide, wide.map { Item.parse(it.line()) })
+    assertEquals(listOf(Item(listOf("a/b", "c/d"), "Mail", 2)), wide.take(1).regrouped(wide[0], Item.group("Mail", listOf("a/b", "c/d"))))
+    assertEquals(listOf(wide[0].copy(span = 3)), wide.take(1).arranged(listOf(wide[0].copy(span = 3))))
   }
 
   @Test
