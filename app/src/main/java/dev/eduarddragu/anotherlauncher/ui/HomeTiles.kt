@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -209,7 +210,7 @@ private fun HomeTileView(model: LauncherModel, tile: HomeTile, span: Int, canUng
         when {
           group == null -> AppIcon(model, tile.apps.first(), Modifier.size(36.dp))
           "mail" in group.lowercase() -> Icon(painterResource(R.drawable.ic_mail), contentDescription = null, Modifier.size(36.dp).scale(1.25f))
-          else -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { tile.apps.take(2).forEach { AppIcon(model, it, Modifier.size(28.dp)) } }
+          else -> Row(Modifier.height(36.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { tile.apps.take(2).forEach { AppIcon(model, it, Modifier.size(28.dp)) } }
         }
       }
     }

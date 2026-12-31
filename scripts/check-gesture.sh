@@ -40,7 +40,8 @@ pull "$((x + 40))" "$y" 240; moved="$(at Camera 1)"
 check "a tile held and dragged changes place" "$moved" -gt "$((x + 150))"
 pull "$((moved + 40))" "$y" -240
 check "and goes back" "$(at Camera 1)" -eq "$x"
-resize() { sh "input swipe $((x + 40)) $y $((x + 40)) $y 900; sleep 1"; sh "input tap $(($(at Resize 1) + 20)) $(($(at Resize 2) + 20)); sleep 1; input swipe $((x + 40)) $y $((x + 40 + $1)) $y 500; sleep 1.5"; }
+# A wider tile can start one more row, and the rows get shorter: look for it every time.
+resize() { y="$(($(at Camera 2) - 40))"; sh "input swipe $((x + 40)) $y $((x + 40)) $y 900; sleep 1"; sh "input tap $(($(at Resize 1) + 20)) $(($(at Resize 2) + 20)); sleep 1; input swipe $((x + 40)) $y $((x + 40 + $1)) $y 500; sleep 1.5"; }
 resize 130
 check "Resize, then a pull to the right, makes it wider" "$(at Camera 1)" -gt "$((x + 50))"
 resize -130

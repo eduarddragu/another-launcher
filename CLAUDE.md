@@ -4,7 +4,7 @@ Personal Android launcher (Kotlin, Jetpack Compose, Material 3). Sibling of `ano
 
 ## Rules
 
-- Never commit signing material, personal data or screenshots of the owner's own Home.
+- **This repository is public.** Never commit signing material, personal data or screenshots of the owner's own Home.
 - Never change `applicationId` (`dev.eduarddragu.anotherlauncher`) or the signing setup: either one breaks in-place updates.
 - Don't commit or push unless explicitly asked.
 - Code, comments, docs and UI strings in English. Plain prose, no em dashes.
@@ -31,3 +31,4 @@ A time limit for each reason in the question, enforced by the habit tracker's Sc
 
 - `scripts/install.sh [release|debug]` builds and installs with `adb install -r`. The launcher opens only as Home: started like a normal app it would run twice. Bump `versionCode` for every build installed on the phone. Always install with the script: replacing the app in use as Home can make Android forget the choice, and it sets it again.
 - Try changes on the emulator first, at the phone's own size (`wm size 1008x2244`, `wm density 360`) (AVD `launcher`, always `adb -s emulator-5580`): a broken home screen is a bad thing to find on the phone. If it happens there, `adb shell cmd package set-home-activity` brings back another launcher. After touching `MainActivity` or `ui/HomeTiles.kt`, run `scripts/check-gesture.sh`: no unit test covers the swipe from the bottom edge, which Android owns, or the drags.
+- README screenshots live in `docs/assets/screenshots/` (540x1111): home, add, group, apps, ask, each as `<name>.png` and `<name>-dark.png`; the README shows the light ones, the dark ones are for the site. They come from the emulator with invented events and reminders, never from the phone: `animator_duration_scale` 0, `cmd uimode night no` then `yes`, crop 110px of status bar and 60px of navigation bar. The banner is `docs/assets/banner.py`.
