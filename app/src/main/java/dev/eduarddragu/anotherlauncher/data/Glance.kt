@@ -23,6 +23,9 @@ private fun Long.toLocal() = LocalDateTime.ofInstant(Instant.ofEpochMilli(this),
 
 fun canReadCalendar(context: Context) = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
+/** What the two top tiles show, read again every minute and whenever Home comes back. */
+data class Now(val time: LocalDateTime, val alarm: LocalDateTime? = null, val events: List<Event> = emptyList(), val calendar: Boolean = true)
+
 fun nextAlarm(context: Context): LocalDateTime? = context.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime?.toLocal()
 
 /** What's still to come with a time, today and in the six days after: a week from now the weekday would read as today. All-day and declined ones don't count. */

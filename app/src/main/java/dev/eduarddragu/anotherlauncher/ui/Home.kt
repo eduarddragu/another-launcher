@@ -64,6 +64,7 @@ import dev.eduarddragu.anotherlauncher.data.LauncherModel
 import dev.eduarddragu.anotherlauncher.data.REMINDERS
 import dev.eduarddragu.anotherlauncher.data.Screen
 import dev.eduarddragu.anotherlauncher.data.canReadCalendar
+import dev.eduarddragu.anotherlauncher.data.Now
 import dev.eduarddragu.anotherlauncher.data.nextAlarm
 import dev.eduarddragu.anotherlauncher.data.nextEvents
 import dev.eduarddragu.anotherlauncher.domain.cells
@@ -87,9 +88,6 @@ import kotlinx.coroutines.withContext
 
 val Gap = 10.dp
 
-/** What the two top tiles show, read again every minute and whenever Home comes back. */
-private data class Now(val time: LocalDateTime, val alarm: LocalDateTime? = null, val events: List<Event> = emptyList(), val calendar: Boolean = true)
-
 private fun LocalDateTime.text(pattern: String) = format(DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH))
 
 /** "Today · 14:00", "Tomorrow · 13:00", and otherwise the weekday. */
@@ -109,13 +107,14 @@ fun Home(model: LauncherModel) {
   val lifecycle = LocalLifecycleOwner.current.lifecycle
   // The calendar permission dialog only pauses Home, so its answer asks for a new reading itself.
   var asked by remember { mutableIntStateOf(0) }
-  val now by produceState(Now(LocalDateTime.now()), asked) {
+  val now by produceState(model.now.copy(time = LocalDateTime.now()), asked) {
     lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
       while (true) {
         // The time first: the calendar can take a while, and coming back would show when you left.
         value = value.copy(time = LocalDateTime.now())
         model.refreshToday()
         value = withContext(Dispatchers.IO) { Now(LocalDateTime.now(), nextAlarm(context), nextEvents(context), canReadCalendar(context)) }
+        model.now = value
         delay(60_000 - System.currentTimeMillis() % 60_000)
       }
     }
