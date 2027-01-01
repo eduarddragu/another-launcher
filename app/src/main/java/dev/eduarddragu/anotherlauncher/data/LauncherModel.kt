@@ -61,6 +61,7 @@ import dev.eduarddragu.anotherlauncher.domain.without
 import dev.eduarddragu.anotherlauncher.domain.withoutShadow
 import java.text.Collator
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -109,6 +110,15 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
   private val icons = ConcurrentHashMap<String, ImageBitmap>()
 
   var screen by mutableStateOf<Screen>(Screen.Home)
+
+  /** The last reading, so Home comes back from the list with its alarm and events already there. */
+  var now = Now(LocalDateTime.now())
+
+  /** Nothing else is in front. Otherwise the screen changes at once: an animation would be seen halfway. */
+  var onTop = true
+
+  /** An app is on its way over this one, so what's here stays until it's covered. */
+  var opening = false
 
   /** Goes up with the home button, so what's open over Home closes. */
   var homePressed by mutableIntStateOf(0)
@@ -307,9 +317,9 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
 
   fun opensToday(app: App) = opensOn(LocalDate.now(), prefs.getString(KEY_OPENS + app.pkg, null))
 
-  private fun launch(app: App) = start { launcherApps.startMainActivity(ComponentName.unflattenFromString(app.id), user, null, null) }
+  private fun launch(app: App) = leave { launcherApps.startMainActivity(ComponentName.unflattenFromString(app.id), user, null, null) }
 
-  fun start(intent: Intent) = start { getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+  fun start(intent: Intent) = leave { getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
   /** The habit's page, or the habit tracker's home. */
   fun openHabits(habit: Habit? = null) = openSibling(HABITS) { if (habit != null) putExtra("open_habit_id", habit.id) else putExtra("open_home", true) }
@@ -359,7 +369,12 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
   /** Android itself says it's copied. */
   fun copy(text: String) = start { getApplication<Application>().getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text)) }
 
-  fun showInfo(app: App) = start { launcherApps.startAppDetailsActivity(ComponentName.unflattenFromString(app.id), user, null, null) }
+  fun showInfo(app: App) = leave { launcherApps.startAppDetailsActivity(ComponentName.unflattenFromString(app.id), user, null, null) }
+
+  private fun leave(action: () -> Unit) = start {
+    opening = true
+    action()
+  }
 
   /** Whatever fails says so: the home screen itself never crashes over it. Whether it worked. */
   private fun start(action: () -> Unit): Boolean =

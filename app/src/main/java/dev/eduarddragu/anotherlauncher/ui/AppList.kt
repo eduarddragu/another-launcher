@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,12 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
@@ -73,9 +77,15 @@ fun AppList(model: LauncherModel) {
   val scroll = rememberLazyListState()
   LaunchedEffect(showAway) { if (showAway) scroll.animateScrollToItem(cards.lastIndex.coerceAtLeast(0)) }
   LaunchedEffect(query) { scroll.scrollToItem(0) }
+  // Ready to type as soon as it opens; whoever goes through the list instead gets the whole of it.
+  val search = remember { FocusRequester() }
+  val keyboard = LocalSoftwareKeyboardController.current
+  LaunchedEffect(Unit) { search.requestFocus() }
+  val dragged by scroll.interactionSource.collectIsDraggedAsState()
+  LaunchedEffect(dragged) { if (dragged) keyboard?.hide() }
 
   Column(Modifier.fillMaxSize().safeDrawingPadding().padding(top = 16.dp)) {
-    SearchField(query, { query = it }, Modifier.padding(horizontal = 20.dp)) {
+    SearchField(query, { query = it }, Modifier.padding(horizontal = 20.dp).focusRequester(search)) {
       if (query.isNotBlank()) cards.firstOrNull()?.second?.firstOrNull()?.let(model::open) ?: sum?.let(model::copy)
     }
     Box(Modifier.weight(1f).padding(top = 10.dp)) {
@@ -94,7 +104,10 @@ fun AppList(model: LauncherModel) {
         }
         items(cards, key = { it.first }) { (title, apps) -> Card(title) { apps.forEach { AppRow(model, it) } } }
       }
-      if (query.isBlank()) LetterRail(cards.map { it.first }.filter { it.length == 1 }, Modifier.align(Alignment.CenterEnd)) { scroll.scrollToItem(it) }
+      if (query.isBlank()) LetterRail(cards.map { it.first }.filter { it.length == 1 }, Modifier.align(Alignment.CenterEnd)) {
+        keyboard?.hide()
+        scroll.scrollToItem(it)
+      }
     }
     val center = Modifier.align(Alignment.CenterHorizontally)
     if (query.isNotBlank() && cards.isEmpty() && sum == null) Label("Nothing by that name", center.padding(vertical = 16.dp))

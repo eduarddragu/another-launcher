@@ -2,6 +2,8 @@ package dev.eduarddragu.anotherlauncher.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -22,6 +24,7 @@ fun Launcher(model: LauncherModel) {
   AnimatedContent(
     model.screen,
     transitionSpec = {
+      if (!model.onTop) return@AnimatedContent EnterTransition.None togetherWith ExitTransition.None
       val enter = fadeIn(tween(200, delayMillis = 60)) + slideInVertically(tween(320, easing = EaseScreen)) { if (targetState == Screen.Home) -it / 24 else it / 12 }
       enter togetherWith fadeOut(tween(90))
     },
