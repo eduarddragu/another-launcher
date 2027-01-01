@@ -13,7 +13,7 @@ import dev.eduarddragu.anotherlauncher.data.LauncherModel
 import dev.eduarddragu.anotherlauncher.data.Screen
 
 /** The siblings' screen motion: a strong ease-out, over a short distance. */
-private val EaseScreen = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+val EaseScreen = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 @Composable
 fun Launcher(model: LauncherModel) {

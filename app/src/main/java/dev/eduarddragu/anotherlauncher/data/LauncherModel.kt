@@ -1,6 +1,8 @@
 package dev.eduarddragu.anotherlauncher.data
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherActivityInfo
@@ -86,7 +88,12 @@ private val DRAWN =
     "com.google.android.calendar" to R.drawable.ic_calendar,
     "com.android.stk" to R.drawable.ic_sim,
     "com.duolingo" to R.drawable.ic_owl,
+    "com.alibaba.aliexpresshd" to R.drawable.ic_bag,
+    "it.aruba.pec.mobile" to R.drawable.ic_sealed_mail,
   )
+
+/** Changes its name with its mood, as it does its icon ("Duolingo🚨"): it goes by the app's own. */
+private const val MOODY = "com.duolingo"
 
 /** Feeds kept out of sight from the start, installed or not. YouTube is left out: it's also a tool. */
 private val FEEDS =
@@ -196,7 +203,10 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
   private suspend fun installed(): List<App> = withContext(Dispatchers.IO) {
     runCatching {
       launcherApps.getActivityList(null, user).filter { it.componentName.packageName != getApplication<Application>().packageName }
-        .map { App(it.componentName.flattenToString(), it.componentName.packageName, it.label.toString()) }.sortedWith(compareBy(Collator.getInstance(), ::sortName))
+        .map {
+          val pkg = it.componentName.packageName
+          App(it.componentName.flattenToString(), pkg, (if (pkg == MOODY) it.applicationInfo.loadLabel(getApplication<Application>().packageManager) else it.label).toString())
+        }.sortedWith(compareBy(Collator.getInstance(), ::sortName))
     }.onFailure { Log.w(TAG, "Can't list the apps", it) }.getOrDefault(emptyList())
   }
 
@@ -317,6 +327,11 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
   /** What's being written in a hurry. Kept until it's saved, so closing the sheet by mistake loses nothing. */
   var draft by mutableStateOf("")
 
+  /** How much of the screen the keyboard took last time, so a sheet can leave room for it before it comes. */
+  var keyboardHeight: Int
+    get() = prefs.getInt(KEY_KEYBOARD, 0)
+    set(value) = prefs.edit { putInt(KEY_KEYBOARD, value) }
+
   /** Saves [draft] as a reminder with no time or place yet, to sort out later in the reminder app. */
   fun saveDraft() {
     val text = draft.trim()
@@ -340,6 +355,9 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
       if (answer.isSuccess) then()
     }
   }
+
+  /** Android itself says it's copied. */
+  fun copy(text: String) = start { getApplication<Application>().getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text)) }
 
   fun showInfo(app: App) = start { launcherApps.startAppDetailsActivity(ComponentName.unflattenFromString(app.id), user, null, null) }
 
@@ -390,6 +408,7 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
   private companion object {
     const val TAG = "Launcher"
     const val KEY_HOME = "tiles"
+    const val KEY_KEYBOARD = "keyboard"
     const val KEY_HIDDEN = "hidden"
     const val KEY_OPENS = "opens_"
     const val DRAW_PX = 288

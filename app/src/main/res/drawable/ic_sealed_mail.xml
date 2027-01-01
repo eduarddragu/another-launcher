@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An envelope closed with a seal, for Aruba PEC (certified mail): its icon is a full-colour picture, and its one-colour one is the same. 24dp line drawing, 1.75 stroke, like the siblings'. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:rotation="-10">
+        <path
+            android:pathData="M4.5,5h15a2,2 0,0 1,2 2v10a2,2 0,0 1,-2 2h-15a2,2 0,0 1,-2 -2v-10a2,2 0,0 1,2 -2z M3.2,6.2l4.2,3.4 M20.8,6.2l-4.2,3.4"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="1.75"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M11.38,8.72Q12.00,8.15 12.62,8.72Q13.24,9.30 14.09,9.33Q14.93,9.37 14.97,10.21Q15.00,11.06 15.58,11.68Q16.15,12.30 15.58,12.92Q15.00,13.54 14.97,14.39Q14.93,15.23 14.09,15.27Q13.24,15.30 12.62,15.88Q12.00,16.45 11.38,15.88Q10.76,15.30 9.91,15.27Q9.07,15.23 9.03,14.39Q9.00,13.54 8.42,12.92Q7.85,12.30 8.42,11.68Q9.00,11.06 9.03,10.21Q9.07,9.37 9.91,9.33Q10.76,9.30 11.38,8.72zM12,10.8a1.5,1.5 0,1 0,0 3a1.5,1.5 0,1 0,0 -3z" />
+    </group>
+</vector>

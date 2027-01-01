@@ -98,8 +98,8 @@ def banner(name, t):
   <text x="72" y="92" font-family="{MONO}" font-size="15" letter-spacing="4" fill="{t["accent"]}">A HOME SCREEN FOR ONE</text>
   <text x="70" y="148" font-family="{TITLE}" font-size="44" letter-spacing="-0.5" fill="{t["accent"]}">(Another)</text>
   <text x="66" y="230" font-family="{TITLE}" font-size="88" letter-spacing="-2" fill="{t["fg"]}">Launcher</text>
-  <text x="72" y="278" font-family="{SANS}" font-size="22" fill="{t["muted"]}">The day at a glance.</text>
-  <text x="72" y="308" font-family="{SANS}" font-size="22" fill="{t["muted"]}">And a question before Instagram.</text>
+  <text x="72" y="278" font-family="{SANS}" font-size="22" fill="{t["muted"]}">Where the other three meet.</text>
+  <text x="72" y="308" font-family="{SANS}" font-size="22" fill="{t["muted"]}">Instagram takes the long way round.</text>
   {clock(t, 1030, 180, 128, 17, 30)}
 </svg>
 '''

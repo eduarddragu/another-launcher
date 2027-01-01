@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.eduarddragu.anotherlauncher.R
@@ -53,10 +54,11 @@ import dev.eduarddragu.anotherlauncher.data.LauncherModel
 import dev.eduarddragu.anotherlauncher.domain.App
 import dev.eduarddragu.anotherlauncher.domain.search
 import dev.eduarddragu.anotherlauncher.domain.section
+import dev.eduarddragu.anotherlauncher.domain.sum
 import kotlin.math.exp
 import kotlin.math.pow
 
-/** Every app that isn't on Home, a card per letter. Search finds them all. Those kept out of sight turn up when searched for, or from the button at the bottom. */
+/** Every app that isn't on Home, a card per letter. Search finds them all, and works out a sum. Those kept out of sight turn up when searched for, or from the button at the bottom. */
 @Composable
 fun AppList(model: LauncherModel) {
   var query by remember { mutableStateOf("") }
@@ -67,27 +69,35 @@ fun AppList(model: LauncherModel) {
     if (query.isNotBlank()) listOf("Found" to search(model.apps, query)).filter { it.second.isNotEmpty() }
     else listed.filter { it.id !in onHome }.groupBy(::section).toList() + listOf("Out of sight" to away).filter { showAway && away.isNotEmpty() }
   }
+  val sum = remember(query) { sum(query) }
   val scroll = rememberLazyListState()
   LaunchedEffect(showAway) { if (showAway) scroll.animateScrollToItem(cards.lastIndex.coerceAtLeast(0)) }
   LaunchedEffect(query) { scroll.scrollToItem(0) }
 
   Column(Modifier.fillMaxSize().safeDrawingPadding().padding(top = 16.dp)) {
-    SearchField(query, { query = it }, Modifier.padding(horizontal = 20.dp)) { if (query.isNotBlank()) cards.firstOrNull()?.second?.firstOrNull()?.let(model::open) }
+    SearchField(query, { query = it }, Modifier.padding(horizontal = 20.dp)) {
+      if (query.isNotBlank()) cards.firstOrNull()?.second?.firstOrNull()?.let(model::open) ?: sum?.let(model::copy)
+    }
     Box(Modifier.weight(1f).padding(top = 10.dp)) {
       LazyColumn(Modifier.fillMaxSize(), scroll, PaddingValues(start = 20.dp, top = 10.dp, end = 20.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        items(cards, key = { it.first }) { (title, apps) ->
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Label(title, Modifier.padding(start = 20.dp), MaterialTheme.colorScheme.primary)
-            Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant).padding(vertical = 6.dp)) {
-              apps.forEach { AppRow(model, it) }
+        if (sum != null) {
+          item {
+            Card("Result") {
+              Pressable({ model.copy(sum) }, Modifier.fillMaxWidth(), Alignment.CenterStart) {
+                Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+                  Text(sum, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                  Label("Copy")
+                }
+              }
             }
           }
         }
+        items(cards, key = { it.first }) { (title, apps) -> Card(title) { apps.forEach { AppRow(model, it) } } }
       }
       if (query.isBlank()) LetterRail(cards.map { it.first }.filter { it.length == 1 }, Modifier.align(Alignment.CenterEnd)) { scroll.scrollToItem(it) }
     }
     val center = Modifier.align(Alignment.CenterHorizontally)
-    if (query.isNotBlank() && cards.isEmpty()) Label("Nothing by that name", center.padding(vertical = 16.dp))
+    if (query.isNotBlank() && cards.isEmpty() && sum == null) Label("Nothing by that name", center.padding(vertical = 16.dp))
     if (query.isBlank() && away.isNotEmpty()) {
       Pill(
         if (showAway) "Put them away again" else "Show ${away.size} ${if (away.size == 1) "app" else "apps"} kept out of sight",
@@ -96,6 +106,14 @@ fun AppList(model: LauncherModel) {
         MaterialTheme.colorScheme.onSurface,
       ) { showAway = !showAway }
     }
+  }
+}
+
+@Composable
+private fun Card(title: String, content: @Composable () -> Unit) {
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Label(title, Modifier.padding(start = 20.dp), MaterialTheme.colorScheme.primary)
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceVariant).padding(vertical = 6.dp)) { content() }
   }
 }
 
@@ -157,7 +175,7 @@ fun SearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = M
     trailingIcon = { if (query.isNotEmpty()) IconButton({ onQuery("") }) { Icon(painterResource(R.drawable.ic_close), "Clear", Modifier.size(20.dp)) } },
     singleLine = true,
     shape = MaterialTheme.shapes.large,
-    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Go),
+    keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, autoCorrectEnabled = false, imeAction = ImeAction.Go),
     keyboardActions = KeyboardActions(onGo = { onGo() }),
     colors = TextFieldDefaults.colors(focusedContainerColor = card, unfocusedContainerColor = card, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
   )

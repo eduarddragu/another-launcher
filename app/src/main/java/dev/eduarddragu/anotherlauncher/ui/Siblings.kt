@@ -47,11 +47,11 @@ import dev.eduarddragu.anotherlauncher.domain.circles
 
 /** A sibling's tile: its name on top, in colour, and what it has to say under it. */
 @Composable
-private fun Headed(name: String, tint: Color, modifier: Modifier = Modifier, about: String? = null, more: Int = 0, aboutTint: Color = MaterialTheme.colorScheme.onSurfaceVariant, content: @Composable () -> Unit) {
+private fun Headed(name: String, tint: Color, modifier: Modifier = Modifier, about: String? = null, more: Int = 0, content: @Composable () -> Unit) {
   Column(modifier.padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.spacedBy(8.dp)) {
     Row {
       Label(name, color = tint)
-      if (about != null) Label(" · $about", Modifier.weight(1f, fill = false), aboutTint)
+      if (about != null) Label(" · $about", Modifier.weight(1f, fill = false))
       if (more > 0) Label(" +$more", color = tint)
     }
     Box(Modifier.weight(1f), Alignment.CenterStart) { content() }
@@ -95,29 +95,27 @@ fun SiblingTile(model: LauncherModel, app: App, name: String, modifier: Modifier
     AppIcon(model, app, Modifier.align(Alignment.Center).padding(top = 24.dp).size(40.dp))
   }
 
-/** What fits of the quick reminders still to sort. More than that is a number. */
-private const val MOST_NOTES = 2
-
-/** The reminder that's due, in colour only while there is one, or those still to sort, and always a way to write down the next. */
+/** The reminder that's due, in colour only while there is one, or the one still to sort (from two on, how many), and always a way to write down the next. */
 @Composable
 fun RemindersTile(model: LauncherModel, due: List<Due>, notes: List<String>, time: (Long) -> String, modifier: Modifier) {
   val colors = MaterialTheme.colorScheme
   val next = due.firstOrNull()
-  val toSort = if (next == null && notes.size <= MOST_NOTES) notes else emptyList()
   var writing by remember(model.homePressed) { mutableStateOf(false) }
   Tile({ model.openDue(next) }, modifier, if (next != null) colors.primaryContainer else colors.surfaceVariant) {
-    Headed("Reminders", colors.primary, Modifier.fillMaxSize(), if (toSort.isNotEmpty()) "To sort" else next?.let { it.place ?: it.at?.let(time) }, due.size - 1, if (toSort.isNotEmpty()) colors.primary else colors.onSurfaceVariant) {
+    Headed("Reminders", colors.primary, Modifier.fillMaxSize(), next?.let { it.place ?: it.at?.let(time) }, due.size - 1) {
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-          if (toSort.size > 1) toSort.forEach { Title(it) }
-          else Title(
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+          // Where room is short the words give up their second line, and the label under them stays whole.
+          Title(
             when {
-              next == null -> toSort.firstOrNull() ?: if (notes.isNotEmpty()) "${notes.size} to sort" else "Nothing due"
+              next == null -> notes.singleOrNull() ?: if (notes.isNotEmpty()) "${notes.size} waiting" else "Nothing due"
               next.count > 1 -> "${next.count} things"
               else -> next.text
             },
+            Modifier.weight(1f, fill = false),
             lines = 2,
           )
+          if (next == null && notes.isNotEmpty()) Label("To sort", color = colors.primary)
         }
         if (next != null) Pill(if (next.count > 1) "Open" else "Done", colors.primary) { if (next.count > 1) model.openDue(next) else model.finishDue(next) }
         Pill("Add", colors.background, Modifier.semantics { contentDescription = "Add a quick reminder" }, colors.primary, R.drawable.ic_plus) { writing = true }

@@ -55,8 +55,11 @@ fun Ask(model: LauncherModel, app: App) {
         else -> "opened from here $opens times today"
       }
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        time?.let { Label("${app.label} · $it today", color = MaterialTheme.colorScheme.onSurface) }
-        Label(if (time == null) "${app.label} · $count" else count)
+        Row {
+          Label(app.label, color = MaterialTheme.colorScheme.primary)
+          Label(if (time == null) " · $count" else " · $time today", Modifier.weight(1f, fill = false), if (time == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+        }
+        if (time != null) Label(count)
       }
       Text(
         buildAnnotatedString {
