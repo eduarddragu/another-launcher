@@ -41,7 +41,7 @@ Light and dark, both native. The light ones are here.
 
 **Bends to the apps I use.** Three rows of tiles, with every icon redrawn in one colour. Holding a tile and dragging it moves it, and Resize makes it up to four columns wide. Several apps for the same job can share one tile: a tap asks which, or shows them side by side when the tile is wide enough.
 
-**Lists the rest by letter.** A swipe up, then a slide along the letters on the right edge. Search ignores accents, and Go opens the first result.
+**Lists the rest by letter.** A swipe up, then a slide along the letters on the right edge. Search ignores accents, and Go opens the first result. It also does sums: type "12,50*3" and a tap copies the result.
 
 It can't do everything: a notification still opens its app directly, because a launcher only sees what goes through it.
 

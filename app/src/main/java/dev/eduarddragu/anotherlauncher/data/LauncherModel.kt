@@ -1,6 +1,8 @@
 package dev.eduarddragu.anotherlauncher.data
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherActivityInfo
@@ -86,6 +88,8 @@ private val DRAWN =
     "com.google.android.calendar" to R.drawable.ic_calendar,
     "com.android.stk" to R.drawable.ic_sim,
     "com.duolingo" to R.drawable.ic_owl,
+    "com.alibaba.aliexpresshd" to R.drawable.ic_bag,
+    "it.aruba.pec.mobile" to R.drawable.ic_sealed_mail,
   )
 
 /** Changes its name with its mood, as it does its icon ("Duolingo🚨"): it goes by the app's own. */
@@ -351,6 +355,9 @@ class LauncherModel(application: Application) : AndroidViewModel(application) {
       if (answer.isSuccess) then()
     }
   }
+
+  /** Android itself says it's copied. */
+  fun copy(text: String) = start { getApplication<Application>().getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(text, text)) }
 
   fun showInfo(app: App) = start { launcherApps.startAppDetailsActivity(ComponentName.unflattenFromString(app.id), user, null, null) }
 
