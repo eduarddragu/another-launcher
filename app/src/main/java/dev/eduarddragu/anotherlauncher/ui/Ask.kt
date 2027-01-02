@@ -74,7 +74,8 @@ fun Ask(model: LauncherModel, app: App) {
       val next = today?.next
       // Nothing to offer once every habit is done.
       model.app(HABITS)?.takeIf { next != null || today?.habits == null }?.let { habits ->
-        Tile({ if (next == null) model.open(habits) else model.goOn(next) }, Modifier.fillMaxWidth()) {
+        // The habit's page and not its timer: first there's a notebook to fetch. Start is one tap away there.
+        Tile({ if (next == null) model.open(habits) else model.openHabits(next.takeIf { it.state == HabitState.OPEN }) }, Modifier.fillMaxWidth()) {
           Row(Modifier.fillMaxWidth().padding(20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
               Label(if (next == null) "Or, five minutes of" else if (next.state == HabitState.OPEN) "Or, ${next.minutes} minutes of" else "Or go back to")

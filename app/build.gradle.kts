@@ -10,8 +10,8 @@ android {
         applicationId = "dev.eduarddragu.anotherlauncher"
         minSdk = 34
         targetSdk = 37
-        versionCode = 33
-        versionName = "1.1.1"
+        versionCode = 35
+        versionName = "1.1.2"
     }
 
     // The same personal key as its siblings (aht.* in ~/.gradle/gradle.properties). Without it,

@@ -175,6 +175,8 @@ class LauncherTest {
     assertEquals(30, timeInFront(listOf(on(10), off(20), on(40), off(60)), 0, 100))
     // One screen over another, and still there now.
     assertEquals(90, timeInFront(listOf(on(10), on(20, "story"), off(25), off(30, "story"), on(30)), 0, 100))
+    // A pause and then its stop, late: the other screen is still up.
+    assertEquals(40, timeInFront(listOf(on(10), off(20), on(20, "story"), off(22), off(50, "story"), off(51, "story")), 0, 100))
     // Already there at midnight.
     assertEquals(15, timeInFront(listOf(off(5), on(20), off(30)), 0, 100))
     // The phone turned off with it up, and before it was ever opened.

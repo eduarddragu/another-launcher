@@ -56,7 +56,9 @@ fun timeToday(context: Context, pkg: String): Long {
       while (events.getNextEvent(event)) {
         when (event.eventType) {
           UsageEvents.Event.DEVICE_SHUTDOWN -> add(Shown(event.timeStamp, null, on = false))
-          UsageEvents.Event.ACTIVITY_RESUMED, UsageEvents.Event.ACTIVITY_PAUSED ->
+          // Leaving an app doesn't always record the pause: sometimes only the stop is there.
+          // shortcut: two screens of the same class count as one, and the first one's stop ends both. Tell them apart if Android ever makes instanceId public.
+          UsageEvents.Event.ACTIVITY_RESUMED, UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED ->
             if (event.packageName == pkg) add(Shown(event.timeStamp, event.className, event.eventType == UsageEvents.Event.ACTIVITY_RESUMED))
         }
       }
